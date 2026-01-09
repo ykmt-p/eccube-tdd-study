@@ -75,12 +75,12 @@ class RewardPointsServiceTest extends TestCase
         $orders = [
             ['price' => 5000, 'date' => '2025-09-01'],
             ['price' => 3000, 'date' => '2025-10-01'],
-            ['price' => 3000, 'date' => '2025-11-30'],
+            ['price' => 2000, 'date' => '2025-11-30'],
         ];
         // 基準日を2025年12月31日に設定
         $currentDate = new \DateTime('2025-12-31');
         $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
-        $this->assertEquals(11000, $total);
+        $this->assertEquals(10000, $total);
     }
 
     /**
@@ -128,5 +128,74 @@ class RewardPointsServiceTest extends TestCase
 
         // 検証
         $this->assertEquals(30, $points);
+    }
+
+    /**
+     * @test
+     */
+    public function 判定期間の境界値テスト_8月末は対象外で9月1日は対象内であること()
+    {
+        $orders = [
+            ['price' => 1000, 'date' => '2025-08-31'],
+            ['price' => 1000, 'date' => '2025-09-01']
+        ];
+        $currentDate = new \DateTime('2025-12-31');
+        $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
+        $this->assertEquals(1000, $total);
+    }
+
+        /**
+     * @test
+     */
+    public function 判定期間の境界値テスト_11月末は対象内で12月31日は対象外であること()
+    {
+        $orders = [
+            ['price' => 1000, 'date' => '2025-11-30'],
+            ['price' => 1000, 'date' => '2025-12-31']
+        ];
+        $currentDate = new \DateTime('2025-12-31');
+        $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
+        $this->assertEquals(1000, $total);
+    }
+
+    /**
+     * @test
+     */
+    public function 注文が1件もない場合は合計0円となりタイプBと判断すること()
+    {
+        $orders = [];
+        $currentDate = new \DateTime('2025-12-31');
+        $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
+        $this->assertEquals(0, $total);
+
+        $this->assertEquals('type_b', $this->service->determineType($total));
+    }
+
+    /**
+     * @test
+     */
+    public function 注文データに時刻が含まれていても正しく判定できること()
+    {
+        $orders = [
+            ['price' => 1000, 'date' => '2025-11-30 23:59:59'],
+            ['price' => 1000, 'date' => '2025-09-30 00:00:00']
+        ];
+        $currentDate = new \DateTime('2025-12-31');
+        $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
+        $this->assertEquals(2000, $total);
+    }
+
+    /**
+     * @test
+     */
+    public function 基準日が1月1日で年跨ぎの場合でも前年の注文が正しく合算されること()
+    {
+        $orders = [
+            ['price' => 1000, 'date' => '2025-11-30'],
+            ['price' => 1000, 'date' => '2025-12-30']
+        ];
+        $currentDate = new \DateTime('2026-01-01');
+        $total = $this->service->calculateTotalAmountWithinPeriod($orders, $currentDate);
+        $this->assertEquals(2000, $total);
     }
 }

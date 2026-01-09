@@ -1,0 +1,5 @@
+services:
+    Customize\Repository\CartRepository:
+        public: true
+        autowire: true
+        autoconfigure: true
